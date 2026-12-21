@@ -1,0 +1,35 @@
+[Unit]
+Description=OpenShell gateway (claw)
+Documentation=https://docs.nvidia.com/openshell/
+After=docker.service network-online.target claw-interceptor.service
+Requires=docker.service
+Wants=network-online.target claw-interceptor.service
+
+[Service]
+User=openshell
+Group=openshell
+SupplementaryGroups=docker
+Environment=OPENSHELL_GATEWAY_CONFIG=/etc/openshell/gateway.toml
+Environment=OPENSHELL_GATEWAY_CONFIG_DIR=/etc/openshell/gateway.d
+Environment=OPENSHELL_DB_URL=sqlite:/var/lib/openshell/gateway.db?mode=rwc
+Environment=OPENSHELL_TELEMETRY_ENABLED=false
+# mTLS from the PKI that install.sh generates (generate-certs). Clients use tls/client/.
+Environment=OPENSHELL_TLS_CERT=/var/lib/openshell/tls/server/tls.crt
+Environment=OPENSHELL_TLS_KEY=/var/lib/openshell/tls/server/tls.key
+Environment=OPENSHELL_TLS_CLIENT_CA=/var/lib/openshell/tls/ca.crt
+# The supervisor binary is extracted under XDG_DATA_HOME and bind-mounted into
+# sandboxes by the host daemon, so it must be a real host path.
+Environment=HOME=/var/lib/openshell
+Environment=XDG_DATA_HOME=/var/lib/openshell
+ExecStart=/usr/local/bin/openshell-gateway
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/openshell
+
+[Install]
+WantedBy=multi-user.target

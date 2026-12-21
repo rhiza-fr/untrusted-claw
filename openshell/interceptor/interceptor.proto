@@ -1,0 +1,70 @@
+// The part of NVIDIA/OpenShell v0.1.12 (Apache-2.0) proto/gateway_interceptor.proto and
+// proto/extension.proto that claw_interceptor.py needs. Field numbers are upstream's:
+// compare them when upgrading OpenShell. Regenerate interceptor_pb2.py with:
+//   uvx --from grpcio-tools==<grpcio version in requirements.txt> python -m grpc_tools.protoc -I. --python_out=. interceptor.proto
+syntax = "proto3";
+
+package openshell.gateway_interceptor.v1;
+
+import "google/protobuf/struct.proto";
+
+message ProtocolVersion {
+  uint32 major = 1;
+  uint32 minor = 2;
+}
+
+message PeerMetadata {
+  ProtocolVersion protocol_version = 1;
+  string implementation_name = 2;
+  string implementation_version = 3;
+  repeated string supported_capabilities = 4;
+  repeated string required_capabilities = 5;
+}
+
+message DescribeRequest {
+  PeerMetadata gateway = 1;
+}
+
+enum GatewayInterceptorPhase {
+  GATEWAY_INTERCEPTOR_PHASE_UNSPECIFIED = 0;
+  GATEWAY_INTERCEPTOR_PHASE_MODIFY_OPERATION = 2;
+  GATEWAY_INTERCEPTOR_PHASE_VALIDATE = 3;
+  GATEWAY_INTERCEPTOR_PHASE_POST_COMMIT = 4;
+}
+
+message InterceptorSelector {
+  string rpc = 1;
+}
+
+message InterceptorBinding {
+  string id = 1;
+  InterceptorSelector selector = 2;
+  repeated GatewayInterceptorPhase phases = 3;
+  string failure_policy = 4;
+}
+
+message InterceptorManifest {
+  string name = 1;
+  repeated InterceptorBinding bindings = 2;
+  string failure_policy = 3;
+  PeerMetadata extension = 6;
+}
+
+message ValidateEvaluation {
+  google.protobuf.Struct proposed_operation = 1;
+}
+
+message InterceptorEvaluation {
+  string interceptor_name = 1;
+  string binding_id = 2;
+  string service = 3;
+  string method = 4;
+  map<string, string> principal = 5;
+  ValidateEvaluation validate = 7;
+}
+
+message InterceptorResult {
+  bool allowed = 1;
+  string reason = 2;
+  string status_code = 3;
+}

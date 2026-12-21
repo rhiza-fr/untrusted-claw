@@ -1,0 +1,26 @@
+[Unit]
+Description=OpenShell gateway interceptor (claw)
+Before=openshell-gateway.service
+
+[Service]
+Type=notify
+User=claw-interceptor
+# The gateway runs as openshell and connects to the socket through this group.
+Group=openshell
+UMask=0007
+RuntimeDirectory=claw-interceptor
+RuntimeDirectoryMode=0750
+ExecStart=/usr/local/lib/claw-interceptor/venv/bin/python /usr/local/lib/claw-interceptor/claw_interceptor.py /etc/claw-interceptor/rules.toml /etc/claw-interceptor/policies /run/claw-interceptor/gateway.sock
+Restart=on-failure
+RestartSec=2
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

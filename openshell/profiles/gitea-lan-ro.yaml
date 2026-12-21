@@ -1,0 +1,24 @@
+# Provider profile: Gitea, read-only, for job sandboxes (tests, audit).
+# Clone and fetch only (git upload-pack, never receive-pack) and GET on the API.
+# Its providers, one per repo named gitea-ro-<repo>, hold a read-only deploy token, so a
+# push fails at Gitea too, not only here. The API rejects deploy tokens.
+# Import: openshell profile import -f generated/openshell/profiles/gitea-lan-ro.yaml
+id: gitea-lan-ro
+display_name: Gitea (read-only)
+credentials:
+  - name: token
+    env_vars: [GITEA_TOKEN]
+    required: true
+    auth_style: bearer
+    header_name: Authorization
+endpoints:
+  - host: ${GITEA_HOST}
+    port: ${GITEA_PORT}
+    protocol: rest
+    enforcement: enforce
+    allowed_ips: [${GITEA_CIDR}]
+    rules:
+      - allow: { method: GET, path: "/*/*/info/refs" }
+      - allow: { method: POST, path: "/*/*/git-upload-pack" }
+      - allow: { method: GET, path: "/api/v1/repos/**" }
+binaries: [/usr/bin/git, /usr/lib/git-core/**, /usr/bin/curl]

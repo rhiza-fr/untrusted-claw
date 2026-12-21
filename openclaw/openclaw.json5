@@ -1,0 +1,90 @@
+// OpenClaw config, for 2026.12.14 (docs.openclaw.ai/gateway/openshell). Validate a change
+// before deploying it (docs/operations.md): an invalid config crash-loops the gateway.
+{
+  // Gateway UI/API on the internal claw network, published by ingress on the
+  // host's 127.0.0.1:18789 (provisional). Token from OPENCLAW_GATEWAY_TOKEN.
+  gateway: {
+    mode: "local",
+    bind: "lan",
+    auth: { mode: "token" },
+    controlUi: { allowedOrigins: ["http://localhost:18789", "http://127.0.0.1:18789"] },
+    // How the maintenance orchestrator starts task turns. Same token, same port.
+    http: { endpoints: { chatCompletions: { enabled: true } } },
+  },
+  agents: {
+    ownership: "explicit",
+    defaults: {
+      systemAgent: { agentId: "main" },
+      // Never create template files. main's already exist in its persistent workspace;
+      // task workspaces hold only the read-only AGENTS.md (no persona, no memory).
+      skipBootstrap: true,
+      model: "local/${MODEL_NAME}",
+      sandbox: {
+        mode: "all",            // every tool run goes to a sandbox
+        backend: "openshell",
+        scope: "session",       // one sandbox per session, so one per task
+        workspaceAccess: "rw",
+      },
+    },
+    entries: {
+      // Trusted: chats with the user, keeps memory. Delegates repo work to "task".
+      main: {
+        workspace: "~/.openclaw/workspace",
+        subagents: { allowAgents: ["task"] },
+      },
+      // Untrusted: one disposable sandbox per task session, no access to the
+      // agent workspace (memory, instructions). Clone, fix, check, push, PR, report.
+      task: {
+        workspace: "~/.openclaw/workspace-task", // only the read-only AGENTS.md
+        sandbox: {
+          mode: "all",
+          scope: "session",
+          workspaceAccess: "none",
+          prune: { idleHours: 1, maxAgeDays: 1 }, // tasks are one-shot; whole hours only
+        },
+        tools: { deny: ["sessions_spawn", "sessions_send", "cron", "gateway", "message"] },
+      },
+    },
+  },
+  tools: {
+    elevated: { enabled: false },               // never run outside the sandbox
+    // browser, web_*: run in this container. cron: command automations run in this
+    // container, outside any sandbox, so models get no automation access; timers are
+    // declared by the operator. gateway: config and restart control. github_*: run
+    // in this container too (blocked by the proxy anyway).
+    deny: ["browser", "web_fetch", "web_search", "cron", "gateway", "github_read", "github_search"],
+  },
+  plugins: {
+    entries: {
+      openshell: {
+        enabled: true,
+        config: {
+          // mirror: the workspace on the openclaw-home volume is the source of truth,
+          // synced into the sandbox before and back after each exec, so main's memory
+          // persists and AGENTS.md changes reach sandboxes. Tasks work in /tmp/work,
+          // outside the mirrored workspace.
+          mode: "mirror",
+          from: "${SANDBOX_IMAGE}", // task sandbox image
+          gateway: "claw", // registration mounted from openclaw/openshell-gateway.json
+          gatewayEndpoint: "${OPENSHELL_GATEWAY_ENDPOINT}",
+          policy: "/home/node/.config/claw/task-policy.yaml", // copied 0600 by entrypoint.sh
+          // No credentials: every sandbox created here would get the same ones. The orchestrator
+          // creates each task's sandbox with the token of its repo, and the plugin adopts it.
+          providers: [],
+          autoProviders: false,     // only the providers listed here
+          timeoutSeconds: 120,
+        },
+      },
+    },
+  },
+  models: {
+    providers: {
+      local: {
+        api: "openai-completions",
+        baseUrl: "${MODEL_BASE_URL}",
+        apiKey: "none",
+        models: [{ id: "${MODEL_NAME}", name: "${MODEL_NAME}", reasoning: true }],
+      },
+    },
+  },
+}

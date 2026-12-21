@@ -1,0 +1,35 @@
+# Task sandbox policy.
+version: 1
+
+# OpenShell defaults plus /root/.local, where claw-sandbox keeps uv-managed
+# Pythons and tools (read-only).
+filesystem_policy:
+  include_workdir: true
+  read_only: [/usr, /lib, /etc, /var/log, /proc, /dev/urandom, /root/.local]
+  read_write: [/tmp, /dev/null, /dev/shm]   # /dev/shm: multiprocessing locks (cq, compileall)
+
+network_policies:
+  # Gitea comes from the attached provider gitea-git-<repo>. A second rule for the same host
+  # must match its settings exactly, or the gateway rejects profile updates.
+  packages:
+    endpoints:
+      - host: host.openshell.internal
+        port: 3141
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - path: /usr/local/bin/**
+      - path: /usr/bin/python3*
+      - path: /root/.local/share/uv/python/**   # uv-managed Pythons (claw-sandbox)
+  model:
+    endpoints:
+      - host: ${MODEL_HOST}
+        port: ${MODEL_PORT}
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+        allowed_ips: [${MODEL_CIDR}]
+    binaries:
+      - path: /usr/local/bin/**
+      - path: /usr/bin/python3*

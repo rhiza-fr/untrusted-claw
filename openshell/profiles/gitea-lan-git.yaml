@@ -1,0 +1,24 @@
+# Provider profile: git only on Gitea, for agent sandboxes. No API.
+# Its providers hold a Gitea deploy token, which reaches one repo and which the API
+# rejects. One provider per target repo, named gitea-git-<repo>.
+# git sends Basic claw:<placeholder> (sandbox/Dockerfile); Gitea ignores the user name.
+# Import: openshell profile import -f generated/openshell/profiles/gitea-lan-git.yaml
+id: gitea-lan-git
+display_name: Gitea (git only)
+credentials:
+  - name: token
+    env_vars: [GITEA_TOKEN]
+    required: true
+    auth_style: bearer
+    header_name: Authorization
+endpoints:
+  - host: ${GITEA_HOST}
+    port: ${GITEA_PORT}
+    protocol: rest
+    enforcement: enforce
+    allowed_ips: [${GITEA_CIDR}]
+    rules:
+      - allow: { method: GET, path: "/*/*/info/refs" }
+      - allow: { method: POST, path: "/*/*/git-upload-pack" }
+      - allow: { method: POST, path: "/*/*/git-receive-pack" }
+binaries: [/usr/bin/git, /usr/lib/git-core/**]

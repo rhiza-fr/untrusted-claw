@@ -1,0 +1,6 @@
+# Upstreams for the bundled caches. One domain per line; leading dot = subdomains.
+pypi.org
+files.pythonhosted.org
+registry-1.docker.io
+auth.docker.io
+.cloudflare.docker.com

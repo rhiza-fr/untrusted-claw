@@ -1,0 +1,75 @@
+# OpenShell gateway, host install (openshell/install.sh copies this to /etc/openshell).
+# Keys from upstream deploy/docker/gateway.toml (v0.1.13; installed version v0.1.12).
+[openshell]
+version = 2
+
+[openshell.gateway]
+# Containers reach it through gateway-relay and ingress (compose.yaml), with mTLS end to end.
+bind_address        = "127.0.0.1:17670"
+health_bind_address = "127.0.0.1:17671"
+compute_driver = "docker"
+driver_dir     = "/usr/local/libexec/openshell"
+# Gateway CA injected into sandbox supervisors so they can verify the gateway (TLS on).
+guest_tls_ca   = "/var/lib/openshell/tls/ca.crt"
+log_level      = "info"
+# TLS stays on: disabling it removes authentication. Server cert and client CA are
+# set in openshell-gateway.service (mTLS). Client certs: issue-client-certs.sh.
+
+# Limits what OpenClaw may write (openshell/interceptor). If it is down, all writes fail,
+# the operator's too. The list must match RPCS in claw_interceptor.py.
+[[openshell.gateway.interceptors]]
+name           = "claw"
+grpc_endpoint  = "unix:///run/claw-interceptor/gateway.sock"
+audience       = "urn:claw:interceptor"
+order          = 10
+failure_policy = "fail_closed"
+binding_policy = "exact"
+timeout        = "5s"
+bindings = [
+  { rpc = "openshell.v1.SandboxUpdates/UpdateSandbox", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/CreateSandbox", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/AttachSandboxProvider", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/DetachSandboxProvider", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/DeleteSandbox", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/StopSandbox", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/StartSandbox", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/SuspendSandbox", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/ResumeSandbox", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/CreateSshSession", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/ExposeService", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/DeleteService", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/RevokeSshSession", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/CreateProvider", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/ImportProviderProfiles", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/UpdateProviderProfiles", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/UpdateProvider", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/ConfigureProviderRefresh", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/RotateProviderCredential", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/DeleteProviderRefresh", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/DeleteProvider", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/DeleteProviderProfile", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/UpdateConfig", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/SubmitPolicyAnalysis", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/ApproveDraftChunk", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/RejectDraftChunk", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/ApproveAllDraftChunks", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/EditDraftChunk", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/UndoDraftChunk", phases = ["validate"] },
+  { rpc = "openshell.v1.OpenShell/ClearDraftChunks", phases = ["validate"] },
+]
+
+[openshell.gateway.gateway_jwt]
+signing_key_path = "/var/lib/openshell/tls/jwt/signing.pem"
+public_key_path  = "/var/lib/openshell/tls/jwt/public.pem"
+kid_path         = "/var/lib/openshell/tls/jwt/kid"
+gateway_id       = "claw"
+
+[openshell.drivers.docker]
+socket_path           = "/var/run/docker.sock"
+default_image         = "nvcr.io/nvidia/base/ubuntu:24.04"
+sandbox_runtime_image = "quay.io/ai-openshell/sandbox:0.1.12"
+supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.12"
+image_pull_policy     = "if_not_present"
+sandbox_label         = "claw"
+# Needs AppArmor on the host; upstream defaults to Unconfined
+app_armor_profile     = "RuntimeDefault"

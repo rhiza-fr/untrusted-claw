@@ -1,0 +1,5 @@
+.env
+generated/
+data/
+__pycache__/
+.challenge/

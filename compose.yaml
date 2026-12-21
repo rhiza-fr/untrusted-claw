@@ -1,0 +1,160 @@
+# claw: OpenClaw, the maintenance orchestrator and the services they need.
+# The OpenShell gateway is NOT here: it runs on the host (see openshell/).
+# Settings come from .env, and generated/ from render.py. Start with observe/bring-up.sh.
+name: claw
+
+services:
+  openclaw:
+    build: ./openclaw
+    restart: unless-stopped
+    # TODO: read_only root
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      HTTP_PROXY: http://proxy:3129   # model endpoint only (proxy/squid.conf)
+      HTTPS_PROXY: http://proxy:3129
+      NO_PROXY: proxy,openshell,localhost,127.0.0.1
+      NODE_USE_ENV_PROXY: "1"
+      OPENCLAW_CONFIG_PATH: /etc/claw/openclaw.json5
+      OPENSHELL_GATEWAY_ENDPOINT: https://openshell:17670
+      MODEL_BASE_URL: ${MODEL_BASE_URL}
+      MODEL_NAME: ${MODEL_NAME}
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE}
+    # Host-only secrets file (0600, outside git): OPENCLAW_GATEWAY_TOKEN.
+    env_file:
+      - ${HOME}/.config/claw/openclaw.env
+    volumes:
+      - ./openclaw/openclaw.json5:/etc/claw/openclaw.json5:ro
+      - ./generated/openshell/policies/task.yaml:/etc/claw/task-policy.src.yaml:ro
+      # Gateway registration "claw" for the openshell CLI: metadata from this repo,
+      # OpenClaw's own client cert from openshell/issue-client-certs.sh.
+      - ./openclaw/openshell-gateway.json:/home/node/.config/openshell/gateways/claw/metadata.json:ro
+      - ${HOME}/.config/claw/openshell/openclaw:/home/node/.config/openshell/gateways/claw/mtls:ro
+      # Persistent state: all of ~/.openclaw (sessions, identity, memory, client
+      # credentials, plugins). Seeded from the image on first use only, so the state
+      # database and client credentials stay matched; it must not be split. After
+      # bumping the OpenClaw or plugin version, run `openclaw plugins update` in it.
+      - openclaw-home:/home/node/.openclaw
+      # Instructions from this repo, read-only: a sandbox cannot rewrite them.
+      - ./generated/openclaw/workspace/AGENTS.md:/home/node/.openclaw/workspace/AGENTS.md:ro
+      - ./generated/openclaw/workspace/AGENTS.md:/home/node/.openclaw/workspace-task/AGENTS.md:ro
+      - ./openclaw/workspace/seed:/etc/claw/seed:ro   # main's first-run files (entrypoint.sh)
+    networks: [claw]
+    depends_on: [proxy, ingress]
+
+  # Nightly maintenance run, one-shot: started by claw-maint.timer on the host
+  # (orchestrator/install-timer.sh), never by `up`. Holds the claw Gitea token and its own
+  # gateway certificate, so OpenClaw must not be able to read anything in here.
+  orchestrator:
+    profiles: [maint]
+    build:
+      context: ./orchestrator
+      args:
+        GITEA_URL: ${GITEA_URL}
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      http_proxy: http://git-proxy:3128   # Gitea only (proxy/squid.conf)
+      https_proxy: http://git-proxy:3128
+      no_proxy: openshell,openclaw
+      OPENSHELL_GATEWAY: claw
+      GITEA_URL: ${GITEA_URL}
+      CLAW_REPOS: ${CLAW_REPOS}
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE}
+    env_file:
+      - ${HOME}/.config/claw/gitea-claw.env   # GITEA_TOKEN
+      - ${HOME}/.config/claw/openclaw.env     # OPENCLAW_GATEWAY_TOKEN, to start fix tasks
+    volumes:
+      - ./orchestrator:/etc/claw/orchestrator:ro
+      - ./generated/openshell/policies:/etc/claw/policies:ro
+      - ./generated/openshell/policies/task.yaml:/etc/claw/task-policy.yaml:ro
+      - ./openclaw/openshell-gateway.json:/home/claw/.config/openshell/gateways/claw/metadata.json:ro
+      - ${HOME}/.config/claw/openshell/orchestrator:/home/claw/.config/openshell/gateways/claw/mtls:ro
+      - orchestrator-state:/state
+    networks: [claw, maint]
+
+  # Only way out of the claw network. Filters by host, logs every request.
+  proxy:
+    image: ubuntu/squid:7.2-26.04
+    restart: unless-stopped
+    volumes:
+      - ./generated/proxy/squid.conf:/etc/squid/squid.conf:ro
+      - ./proxy/allowlist.txt:/etc/squid/allowlist.txt:ro
+      - proxy-logs:/var/log/squid
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks:
+      claw: {}
+      egress: {}
+      maint:
+        aliases: [git-proxy]
+
+  # Only published entry point to the services below (internal network otherwise).
+  ingress:
+    image: nginx:1.31.10-alpine
+    restart: unless-stopped
+    volumes:
+      - ./ingress/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - 127.0.0.1:3141:3141
+      - 127.0.0.1:5000:5000
+      - 127.0.0.1:18789:18789   # OpenClaw Control UI (provisional)
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks:
+      claw:
+        aliases: [openshell]
+      ingress: {}
+
+  gateway-relay:
+    image: nginx:1.31.10-alpine
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      GATEWAY_RELAY_BIND: ${GATEWAY_RELAY_BIND}
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+    volumes:
+      - ./gateway-relay/nginx.conf:/etc/nginx/templates/nginx.conf.template:ro
+
+  # Package mirror: the only package source of the task and test sandboxes.
+  devpi:
+    build: ./devpi
+    restart: unless-stopped
+    environment:
+      HTTP_PROXY: http://proxy:3128
+      HTTPS_PROXY: http://proxy:3128
+    volumes:
+      - devpi:/data
+    networks: [claw]
+
+  registry-cache:
+    profiles: [cache]
+    image: registry:3.1.4
+    restart: unless-stopped
+    environment:
+      REGISTRY_PROXY_REMOTEURL: https://registry-1.docker.io
+      HTTP_PROXY: http://proxy:3128
+      HTTPS_PROXY: http://proxy:3128
+    volumes:
+      - registry:/var/lib/registry
+    networks: [claw]
+
+volumes:
+  proxy-logs:
+  openclaw-home:
+  orchestrator-state:
+  devpi:
+  registry:
+
+networks:
+  claw:
+    internal: true
+  # Orchestrator to squid. The fixed subnet is how squid.conf recognizes it.
+  maint:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.77.0/28
+  egress: {}
+  ingress: {}

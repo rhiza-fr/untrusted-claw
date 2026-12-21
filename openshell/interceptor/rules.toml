@@ -1,0 +1,58 @@
+# What each gateway client may write. Read by claw_interceptor.py.
+# A template: render.py fills it in. Apply a change here or in openshell/policies with:
+# python3 render.py && sudo openshell/install-interceptor.sh
+
+# Subjects (certificate CN) that may do everything the gateway allows.
+operators = ["openshell-client"]
+
+# Any other subject may only create the sandboxes listed for it below, and open SSH sessions
+# in or delete sandboxes with such a name. A subject with no entry may not write at all.
+
+image = "${SANDBOX_IMAGE}"
+
+# Target repos, by name without the owner. {repo} in the providers of an entry stands for each of
+# these. orchestrator/add-repo.py creates the providers.
+repos = [${REPO_NAMES}]
+
+# A sandbox must match one entry completely: policy, providers, command, and nothing else
+# set (environment, resources, labels, templates, exposed services). Annotations are free.
+
+# Agent sandboxes created by the OpenClaw plugin (openclaw/openclaw.json5): no credentials.
+[[sandbox]]
+subject = "claw-openclaw"
+name = "oc-.+"
+policy = "task.yaml"
+command = ["sleep", "infinity"]
+
+# Task sandboxes, created by orchestrator/claw_maint.py for OpenClaw to adopt: the write token
+# of one repo.
+[[sandbox]]
+subject = "claw-orchestrator"
+name = "oc-[0-9a-z]{16}"
+policy = "task.yaml"
+providers = ["gitea-git-{repo}"]
+command = ["sleep", "infinity"]
+
+# Job sandboxes, created by orchestrator/claw_maint.py.
+[[sandbox]]
+subject = "claw-orchestrator"
+name = "m-test-[0-9a-f]{8}"
+policy = "job-test.yaml"
+providers = ["gitea-ro-{repo}"]
+
+[[sandbox]]
+subject = "claw-orchestrator"
+name = "m-audit-[0-9a-f]{8}"
+policy = "job-audit.yaml"
+providers = ["gitea-ro-{repo}"]
+
+[[sandbox]]
+subject = "claw-orchestrator"
+name = "m-fix-[0-9a-f]{8}"
+policy = "job-fix.yaml"
+providers = ["gitea-ro-{repo}"]
+
+[[sandbox]]
+subject = "claw-orchestrator"
+name = "m-relock-[0-9a-f]{8}"
+policy = "job-relock.yaml"
