@@ -4,7 +4,7 @@ OpenClaw agents that maintain and harden git repos, unattended and contained. Ev
 runs in its own NVIDIA OpenShell sandbox with a deny-by-default policy, and a script, not
 the model, decides which work is kept. A person merges.
 
-**Status: experimental.** Works for me, as a test! It runs every night on one host, for four repos.
+**Status: experimental.** Works for me, as a test!
 See [AGENTS.md](AGENTS.md) to adapt it to your needs, and [Known limits](#known-limits).
 
 ## Why
