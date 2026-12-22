@@ -8,6 +8,10 @@ filesystem_policy:
   read_only: [/usr, /lib, /etc, /var/log, /proc, /dev/urandom, /root/.local]
   read_write: [/tmp, /dev/null, /dev/shm]   # /dev/shm: multiprocessing locks (cq, compileall)
 
+# No filesystem rules, no sandbox: without this, a sandbox starts unconfined if Landlock fails.
+landlock:
+  compatibility: hard_requirement
+
 network_policies:
   # Gitea comes from the attached provider gitea-git-<repo>. A second rule for the same host
   # must match its settings exactly, or the gateway rejects profile updates.
@@ -22,14 +26,4 @@ network_policies:
       - path: /usr/local/bin/**
       - path: /usr/bin/python3*
       - path: /root/.local/share/uv/python/**   # uv-managed Pythons (claw-sandbox)
-  model:
-    endpoints:
-      - host: ${MODEL_HOST}
-        port: ${MODEL_PORT}
-        protocol: rest
-        enforcement: enforce
-        access: read-write
-        allowed_ips: [${MODEL_CIDR}]
-    binaries:
-      - path: /usr/local/bin/**
-      - path: /usr/bin/python3*
+  # No model: the agent's model calls come from the OpenClaw container, not from the sandbox.

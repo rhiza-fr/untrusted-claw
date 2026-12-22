@@ -112,7 +112,8 @@ help, but they are not a boundary.
 | Endpoint rules default to `audit`: violations are logged but allowed [docs] | `enforcement: enforce` on every endpoint |
 | Without `protocol`, any method and path is allowed [docs] | `protocol: rest` on every endpoint |
 | An attached provider adds its own rules to the policy [docs], so a "clone only" sandbox can end up able to push | Separate `gitea-lan-ro` profile with clone-only rules, and a read-only deploy token per repo. The orchestrator compares the live policy with the file before it uses a sandbox |
-| A hostname can resolve to another address | `allowed_ips` pins the git and model endpoints |
+| A hostname can resolve to another address | `allowed_ips` pins the git endpoint |
+| Landlock is best effort: if the filesystem rules cannot be applied, the sandbox runs without them [docs] | `compatibility: hard_requirement` in every policy: the sandbox does not start |
 | AppArmor is `Unconfined` for the Docker driver | `app_armor_profile = "RuntimeDefault"` |
 | Disabling TLS also removes client authentication | TLS stays on, with mTLS |
 | Installer and binaries come from the network | Pinned version and SHA-256 sums; no upstream install script |
@@ -120,9 +121,6 @@ help, but they are not a boundary.
 
 ### Still open
 
-- **Landlock is best effort by default.** If the filesystem rules cannot be applied, the sandbox runs
-  without them and logs a finding [docs]. The policies here do not set `hard_requirement`. Network
-  rules and Docker's own isolation do not depend on it.
 - **The gateway user is in the `docker` group**, which is equivalent to root on the host. The
   systemd unit is hardened, but whoever controls the gateway controls the host.
 - **The gateway is held at v0.1.12**, so it also misses later security fixes.
@@ -143,7 +141,7 @@ that each job gets only the access it needs:
 | `test` | Yes | Read | devpi |
 | `relock` | No | None | PyPI JSON |
 | `fix` | Only what `uv lock` may build | Read | devpi |
-| `task` (model) | Yes | Write, one repo | devpi, model |
+| `task` (model) | Yes | Write, one repo | devpi |
 
 It runs in its own container, the only one that holds the `claw` Gitea token. It pushes from a bare
 clone and never runs repo code.
@@ -193,10 +191,10 @@ layers around it limit the damage.
 | Supply chain: AI software | Mostly | No third-party skills are configured, and OpenClaw reaches only the model; OpenShell is checksummed | OpenClaw image and plugin have no digest |
 | Supply chain: model | Open | The operator chooses the model endpoint | No check of the model's origin or hash |
 | Context poisoning: memory, thread | `task` yes, `main` partly | `task` has no memory and a new sandbox per session | `main`'s memory has no source labels or expiry |
-| Escape to host | Mostly | Landlock, seccomp, AppArmor, non-root | Landlock is `best_effort`; the gateway user is in the `docker` group |
+| Escape to host | Mostly | Landlock, seccomp, AppArmor, non-root | The gateway user is in the `docker` group |
 | Modify AI agent configuration | Yes | Config, instructions and policies are mounted read-only; the interceptor denies other policies | |
 | Credential harvesting, credentials from agent configuration | Mostly | Sandboxes see placeholders; one deploy token per repo | A task can use its token; OpenClaw's process holds its client certificate and gateway token |
-| Data from AI services | Mostly | A task reaches one repo, devpi and the model | |
+| Data from AI services | Mostly | A task reaches one repo and devpi | |
 | Exfiltration via agent tools | Partly | Egress denied by default, messaging denied to `task` | Data in package names, through devpi |
 | Data destruction via agent tools | Mostly | Disposable task sandboxes; two protected branches | Other branches and tags; `main`'s own workspace |
 

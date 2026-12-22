@@ -165,5 +165,7 @@ More: the install gotchas in [docs/securing-a-claw.md](docs/securing-a-claw.md) 
 ## Changing the code
 
 Run `python3 test_render.py` and `python3 observe/test_record_run.py` (the second on Linux).
+With `openshell-prover` (v0.1.13 release) on the PATH, `test_render.py` also checks every policy,
+with its provider profile, against its boundary in `openshell/boundaries/`.
 There are no tests here for the orchestrator and the interceptor, so follow a change to them with
 step 6. Put no host names, addresses or repo names of a site in tracked files: they belong in `.env`.

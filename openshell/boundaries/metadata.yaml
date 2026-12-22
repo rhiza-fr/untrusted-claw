@@ -1,0 +1,60 @@
+# Boundary (openshell-prover): job-audit and job-relock. As offline, plus package metadata from PyPI and OSV
+# for Python only.
+# test_render.py checks that each rendered policy, with the provider profile attached to it,
+# stays within its boundary. Widening a policy or profile beyond this fails the test; widen a
+# boundary only as a deliberate decision.
+version: 1
+
+filesystem_policy:
+  include_workdir: true
+  read_only: [/usr, /lib, /etc, /var/log, /proc, /dev/urandom, /root/.local]
+  read_write: [/tmp, /dev/null, /dev/shm]
+
+landlock:
+  compatibility: hard_requirement
+
+network_policies:
+  gitea:
+    endpoints:
+      - host: ${GITEA_HOST}
+        port: ${GITEA_PORT}
+        protocol: rest
+        enforcement: enforce
+        allowed_ips: [${GITEA_CIDR}]
+        rules:
+          - allow: { method: GET, path: "/*/*/info/refs" }
+          - allow: { method: POST, path: "/*/*/git-upload-pack" }
+    binaries:
+      - path: /usr/bin/git
+      - path: /usr/lib/git-core/**
+  devpi:
+    endpoints:
+      - host: host.openshell.internal
+        port: 3141
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - path: /usr/local/bin/**
+      - path: /usr/bin/python3*
+      - path: /root/.local/share/uv/python/**
+  metadata:
+    endpoints:
+      - host: pypi.org
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: GET, path: "/pypi/**" }
+      - host: api.osv.dev
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: GET, path: "/v1/vulns/**" }
+          - allow: { method: POST, path: "/v1/query" }
+          - allow: { method: POST, path: "/v1/querybatch" }
+    binaries:
+      - path: /usr/local/bin/**
+      - path: /usr/bin/python3*
+      - path: /root/.local/share/uv/python/**

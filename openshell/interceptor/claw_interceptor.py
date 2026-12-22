@@ -66,7 +66,10 @@ def endpoint_json(endpoint, where):
 
 def policy_json(policy, where):
     """A policy file as the protobuf JSON the gateway shows to interceptors."""
-    out = take(policy, where, version="version", filesystem_policy="filesystem", network_policies="networkPolicies")
+    out = take(policy, where, version="version", filesystem_policy="filesystem", landlock="landlock",
+               network_policies="networkPolicies")
+    if "landlock" in out:
+        out["landlock"] = take(out["landlock"], where, compatibility="compatibility")
     if "filesystem" in out:
         out["filesystem"] = take(out["filesystem"], where, include_workdir="includeWorkdir",
                                  read_only="readOnly", read_write="readWrite")

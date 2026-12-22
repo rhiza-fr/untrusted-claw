@@ -37,7 +37,6 @@ flowchart TB
   proxy -->|for the orchestrator| gitea
   proxy -->|for the caches| internet
   task --> devpi
-  task --> model
   task -->|read and write, one repo| gitea
   jobs --> devpi
   jobs -->|clone only| gitea

@@ -46,7 +46,7 @@ that a coding agent can do the setup with you.
 The model will be fooled sooner or later, so nothing below depends on it behaving well.
 
 1. **One sandbox per task.** Each task runs in a new [OpenShell](https://github.com/NVIDIA/OpenShell)
-   sandbox that reaches one repo, a read-only package mirror and the model. Everything else is
+   sandbox that reaches one repo and a read-only package mirror. Everything else is
    denied. The sandbox is deleted when the task ends.
 2. **No real tokens inside.** A sandbox sees a placeholder. OpenShell inserts the real token on the
    way out, and that token opens one repo.
@@ -66,8 +66,6 @@ runs a planted attack against them.
 
 - **Package names can carry data out.** Installing a package means asking for it by name. In the demo,
   this is the one request that gets through.
-- **File rules are best effort.** OpenShell applies Landlock where it can. The policies do not require
-  it yet, so check the sandbox log on your host.
 - **Tested on one site**, with Gitea over HTTP on a local network. The steps in
   [AGENTS.md](AGENTS.md) that nobody has tried are marked.
 - **OpenShell is held at v0.1.12**, the last release that ships the Docker driver.
