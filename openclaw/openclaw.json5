@@ -86,7 +86,11 @@
         api: "openai-completions",
         baseUrl: "${MODEL_BASE_URL}",
         apiKey: "none",
-        models: [{ id: "${MODEL_NAME}", name: "${MODEL_NAME}", reasoning: true }],
+        // The llama.cpp chat template accepts only these efforts and refuses "medium" with a 400.
+        models: [{
+          id: "${MODEL_NAME}", name: "${MODEL_NAME}", reasoning: true,
+          compat: { supportedReasoningEfforts: ["low", "high", "xhigh"], reasoningEffortMap: { medium: "high" } },
+        }],
       },
     },
   },
