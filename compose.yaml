@@ -15,6 +15,9 @@ services:
       HTTPS_PROXY: http://proxy:3129
       NO_PROXY: proxy,openshell,localhost,127.0.0.1
       NODE_USE_ENV_PROXY: "1"
+      # No install telemetry, no update or ClawHub check at start: the proxy denies them anyway.
+      OPENCLAW_TELEMETRY: "0"
+      OPENCLAW_NO_AUTO_UPDATE: "1"
       OPENCLAW_CONFIG_PATH: /etc/claw/openclaw.json5
       OPENSHELL_GATEWAY_ENDPOINT: https://openshell:17670
       MODEL_BASE_URL: ${MODEL_BASE_URL}
