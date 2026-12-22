@@ -19,7 +19,7 @@ def main(repo):
                     "--no-emit-project", "-q", "-o", "/tmp/req.txt"], cwd=repo, check=True)
     found = {}
     for service in ("pypi", "osv"):
-        r = subprocess.run(["uvx", "pip-audit", "-s", service, "--no-deps", "--disable-pip",
+        r = subprocess.run(["pip-audit", "-s", service, "--no-deps", "--disable-pip",
                             "-f", "json", "-r", "/tmp/req.txt"],
                            check=False, capture_output=True, text=True)
         try:

@@ -39,7 +39,7 @@ smoke() {  # what the jobs need, as the sandbox identity
   docker run --rm --network none --user 1000:1000 -e HOME=/sandbox --entrypoint sh claw-sandbox:local -ec '
     CQ=/root/.local/share/uv/tools/python-code-quality/bin
     python3 --version; python3.13 --version; uv --version; git --version; curl --version | head -1
-    ruff --version; "$CQ/cq" --help >/dev/null; for t in ty pytest coverage radon interrogate; do test -x "$CQ/$t"; done
+    ruff --version; pip-audit --version; ! command -v uvx; "$CQ/cq" --help >/dev/null; for t in ty pytest coverage radon interrogate; do test -x "$CQ/$t"; done
     "$CQ/python" -c "import importlib.metadata as m; print(\"cq\", m.version(\"python-code-quality\"))"
     touch /sandbox/x; echo smoke ok'
 }
