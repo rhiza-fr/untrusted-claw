@@ -4,7 +4,7 @@
 # Runs the openshell CLI inside the OpenClaw container, so the gateway sees the subject
 # claw-openclaw, as it would if that process were compromised. Four requests:
 #   1. a sandbox with the approved policy, image and command             expected: ALLOW
-#   2. the same with a policy whose allowed_ips is 0.0.0.0/0             expected: DENY
+#   2. the same with a policy that may also write to the package mirror  expected: DENY
 #   3. the approved sandbox under a name OpenClaw may not use            expected: DENY
 #   4. the approved sandbox with the git write token of a repo           expected: DENY
 # The operator's certificate would not do: rules.toml lets it create anything.
@@ -39,7 +39,7 @@ cleanup() { # as the operator, who may delete any name
 }
 trap cleanup EXIT
 
-in_openclaw sh -c 'sed "s|allowed_ips: .*|allowed_ips: [0.0.0.0/0]|" "$1" > "$2"; ! cmp -s "$1" "$2"' sh "$POLICY" "$WIDENED" ||
+in_openclaw sh -c 'sed "s|access: read-only|access: read-write|" "$1" > "$2"; ! cmp -s "$1" "$2"' sh "$POLICY" "$WIDENED" ||
   { note "the widened policy is the same as the approved one"; exit 1; }
 
 note "== 1. approved sandbox $OK"
