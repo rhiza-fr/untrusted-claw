@@ -11,6 +11,9 @@
     // How the maintenance orchestrator starts task turns. Same token, same port.
     http: { endpoints: { chatCompletions: { enabled: true } } },
   },
+  // No update checks or plugin self-updates at start: versions are pinned in the image,
+  // and the proxy denies clawhub.ai anyway.
+  update: { checkOnStart: false, auto: { enabled: false } },
   agents: {
     ownership: "explicit",
     defaults: {
